@@ -15,6 +15,7 @@ import MonitoringFormScreen from '../screens/pengelola/MonitoringFormScreen';
 import ProfilePengelolaScreen from '../screens/pengelola/ProfileScreen';
 import PermissionsScreen from '../screens/PermissionsScreen';
 import TodoListScreen from '../screens/pengelola/TodoListScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -26,6 +27,7 @@ function DashboardStack() {
       <Stack.Screen name="Dashboard" component={DashboardScreen} />
       <Stack.Screen name="TodoList" component={TodoListScreen} />
       <Stack.Screen name="Permissions" component={PermissionsScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
     </Stack.Navigator>
   );
 }
@@ -37,6 +39,7 @@ function ProfileStack() {
       <Stack.Screen name="ProfilePengelola" component={ProfilePengelolaScreen} />
       <Stack.Screen name="Permissions" component={PermissionsScreen} />
       <Stack.Screen name="TodoList" component={TodoListScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
     </Stack.Navigator>
   );
 }

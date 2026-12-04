@@ -38,7 +38,8 @@ app.use((err, req, res, next) => {
 
 // ─── Start Server ─────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`\n🚀 NITIPIN Backend berjalan di port ${PORT}`);
-  console.log(`   Health check: http://localhost:${PORT}/api/health\n`);
+  console.log(`   Local:   http://localhost:${PORT}/api/health`);
+  console.log(`   Network: http://0.0.0.0:${PORT}/api/health\n`);
 });

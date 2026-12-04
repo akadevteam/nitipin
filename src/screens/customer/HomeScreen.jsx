@@ -50,8 +50,14 @@ const QUICK_MENUS = [
 ];
 
 export default function HomeScreen({ navigation }) {
-  const { currentUser, getActiveBookingByCustomer, getBookingsByCustomer } = useApp();
+  const { currentUser, preferences, getActiveBookingByCustomer, getBookingsByCustomer } = useApp();
   const [refreshing, setRefreshing] = React.useState(false);
+
+  const isDark = preferences?.theme === 'dark';
+  const surfaceBg = isDark ? '#0F172A' : colors.background;
+  const cardBg = isDark ? '#1E293B' : colors.white;
+  const titleColor = isDark ? '#F8FAFC' : colors.neutral900;
+  const subColor = isDark ? '#94A3B8' : colors.neutral500;
 
   const activeBooking = getActiveBookingByCustomer(currentUser.id);
   const allBookings = getBookingsByCustomer(currentUser.id);
@@ -93,18 +99,27 @@ export default function HomeScreen({ navigation }) {
             <Text style={styles.heroBadgeText}>NITIPIN · Motor Aman</Text>
           </View>
         </View>
-        <TouchableOpacity
-          style={styles.heroNotifBtn}
-          onPress={() => navigation.navigate('Notification')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="notifications-outline" size={22} color={colors.white} />
-          <View style={styles.notifDot} />
-        </TouchableOpacity>
+        <View style={styles.heroActions}>
+          <TouchableOpacity
+            style={styles.heroNotifBtn}
+            onPress={() => navigation.navigate('Settings')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="settings-outline" size={20} color={colors.white} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.heroNotifBtn}
+            onPress={() => navigation.navigate('Notification')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="notifications-outline" size={21} color={colors.white} />
+            <View style={styles.notifDot} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
-        style={styles.scroll}
+        style={[styles.scroll, { backgroundColor: surfaceBg }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -116,14 +131,14 @@ export default function HomeScreen({ navigation }) {
           {QUICK_MENUS.map((menu) => (
             <TouchableOpacity
               key={menu.route}
-              style={styles.quickMenuCard}
+              style={[styles.quickMenuCard, { backgroundColor: cardBg }]}
               onPress={() => handleQuickMenu(menu)}
               activeOpacity={0.8}
             >
               <View style={[styles.quickMenuIcon, { backgroundColor: menu.bg }]}>
                 <Ionicons name={menu.icon} size={24} color={menu.color} />
               </View>
-              <Text style={[styles.quickMenuLabel, { color: menu.color }]}>{menu.label}</Text>
+              <Text style={[styles.quickMenuLabel, { color: isDark ? '#E2E8F0' : menu.color }]}>{menu.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -134,7 +149,7 @@ export default function HomeScreen({ navigation }) {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionDot} />
-                <Text style={styles.sectionTitle}>Penitipan Aktif</Text>
+                <Text style={[styles.sectionTitle, { color: titleColor }]}>Penitipan Aktif</Text>
               </View>
             </View>
             <VehicleCard
@@ -182,12 +197,12 @@ export default function HomeScreen({ navigation }) {
           </View>
         ) : (
           /* No Active Booking — CTA */
-          <View style={styles.ctaCard}>
+          <View style={[styles.ctaCard, { backgroundColor: cardBg }]}>
             <View style={styles.ctaIconBox}>
               <Ionicons name="bicycle-outline" size={36} color={colors.primary} />
             </View>
-            <Text style={styles.ctaTitle}>Titipkan Motor Anda</Text>
-            <Text style={styles.ctaDesc}>
+            <Text style={[styles.ctaTitle, { color: titleColor }]}>Titipkan Motor Anda</Text>
+            <Text style={[styles.ctaDesc, { color: subColor }]}>
               Belum ada penitipan aktif. Buat booking sekarang dan kami akan menjaga motor Anda.
             </Text>
             <TouchableOpacity
@@ -204,7 +219,7 @@ export default function HomeScreen({ navigation }) {
         {/* New Booking Button (when active exists) */}
         {activeBooking && (
           <TouchableOpacity
-            style={styles.newBookingBtn}
+            style={[styles.newBookingBtn, { backgroundColor: cardBg }]}
             onPress={() => navigation.navigate('BookingForm')}
             activeOpacity={0.85}
           >
@@ -221,7 +236,7 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <View style={[styles.sectionDot, { backgroundColor: colors.secondary }]} />
-              <Text style={styles.sectionTitle}>Status Slot & Layanan</Text>
+              <Text style={[styles.sectionTitle, { color: titleColor }]}>Status Slot & Layanan</Text>
             </View>
           </View>
           <ApiDataDisplay />
@@ -233,7 +248,7 @@ export default function HomeScreen({ navigation }) {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={[styles.sectionDot, { backgroundColor: colors.neutral500 }]} />
-                <Text style={styles.sectionTitle}>Riwayat Terbaru</Text>
+                <Text style={[styles.sectionTitle, { color: titleColor }]}>Riwayat Terbaru</Text>
               </View>
               <TouchableOpacity onPress={() => {
                 const parent = navigation.getParent();
@@ -249,7 +264,7 @@ export default function HomeScreen({ navigation }) {
             {recentBookings.map((b) => (
               <TouchableOpacity
                 key={b.id}
-                style={styles.historyItem}
+                style={[styles.historyItem, { backgroundColor: cardBg }]}
                 onPress={() => navigation.navigate('BookingDetail', { bookingId: b.id })}
                 activeOpacity={0.85}
               >
@@ -257,8 +272,8 @@ export default function HomeScreen({ navigation }) {
                   <Ionicons name="bicycle-outline" size={18} color={colors.neutral500} />
                 </View>
                 <View style={styles.historyInfo}>
-                  <Text style={styles.historyNopol}>{b.nomorPolisi}</Text>
-                  <Text style={styles.historyMeta}>{b.merek} · {formatDate(b.tanggalMasuk)}</Text>
+                  <Text style={[styles.historyNopol, { color: titleColor }]}>{b.nomorPolisi}</Text>
+                  <Text style={[styles.historyMeta, { color: subColor }]}>{b.merek} · {formatDate(b.tanggalMasuk)}</Text>
                 </View>
                 <StatusBadge status={b.status} />
               </TouchableOpacity>
@@ -308,10 +323,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   heroBadgeText: { fontSize: 11, color: colors.white, fontWeight: '600' },
+  heroActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   heroNotifBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',

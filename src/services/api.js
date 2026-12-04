@@ -2,10 +2,29 @@
 // API CLIENT — RELIABLE API WITH FULL ERROR HANDLING
 // Week 6: Error Handling & Reliable API
 // ============================================================
-import { Platform } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
 
-// IP Wi-Fi laptop Anda saat ini: 10.173.212.41
-export const API_BASE_URL = 'http://192.168.0.4:5000/api';
+// IP Wi-Fi laptop fallback saat ini: 10.126.172.41
+const FALLBACK_HOST = '10.126.172.41';
+
+function resolveApiHost() {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname;
+  }
+  const scriptURL = NativeModules?.SourceCode?.scriptURL;
+  if (typeof scriptURL === 'string') {
+    const match = scriptURL.match(/^https?:\/\/([^/:]+)/);
+    const host = match?.[1];
+    // Pakai IP LAN dari Metro bundler agar otomatis ikut berubah saat ganti Wi-Fi/hotspot
+    if (host && /^\d+\.\d+\.\d+\.\d+$/.test(host) && host !== '127.0.0.1') {
+      return host;
+    }
+  }
+  return FALLBACK_HOST;
+}
+
+export const API_BASE_URL = `http://${resolveApiHost()}:5000/api`;
+console.log('[API] Active Base URL:', API_BASE_URL);
 
 // ─── Konfigurasi ────────────────────────────────────────────
 const DEFAULT_TIMEOUT_MS = 10000; // 10 detik

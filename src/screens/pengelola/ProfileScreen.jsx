@@ -73,6 +73,22 @@ export default function ProfilePengelolaScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={18} color={colors.neutral400} />
         </TouchableOpacity>
 
+        {/* Pengaturan, State & Lifecycle (Week 12) */}
+        <TouchableOpacity
+          style={styles.sensorMenuCard}
+          onPress={() => navigation.navigate('Settings')}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.sensorMenuIcon, { backgroundColor: colors.warningLight }]}>
+            <Ionicons name="settings-outline" size={20} color="#B45309" />
+          </View>
+          <View style={styles.sensorMenuInfo}>
+            <Text style={styles.sensorMenuTitle}>Pengaturan, State & Lifecycle (Week 12)</Text>
+            <Text style={styles.sensorMenuSub}>Edit profil global, AsyncStorage & monitor AppState</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.neutral400} />
+        </TouchableOpacity>
+
         {/* Tugas Operasional / Todo Async (Week 9) */}
         <TouchableOpacity
           style={styles.sensorMenuCard}

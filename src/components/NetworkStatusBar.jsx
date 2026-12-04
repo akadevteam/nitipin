@@ -3,7 +3,7 @@
 // Week 6: Error Handling & Reliable API
 // ============================================================
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Animated, StyleSheet } from 'react-native';
+import { Text, Animated, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 /**
@@ -26,32 +26,31 @@ import { Ionicons } from '@expo/vector-icons';
 export default function NetworkStatusBar({ apiBaseUrl }) {
   const [isOnline, setIsOnline] = useState(true);
   const [showOnlineBanner, setShowOnlineBanner] = useState(false);
-  const slideAnim = useRef(new Animated.Value(-60)).current;
+  const [slideAnim] = useState(() => new Animated.Value(-60));
   const onlineBannerTimer = useRef(null);
   const pollInterval = useRef(null);
   const prevOnline = useRef(true);
 
-  // ── Cek koneksi ke server ──────────────────────────────────
-  const checkConnectivity = async () => {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-      // Coba hit endpoint ringan (bisa ganti ke endpoint health check)
-      await fetch(`${apiBaseUrl}/layanan`, {
-        method: 'HEAD',
-        signal: controller.signal,
-        cache: 'no-cache',
-      });
-      clearTimeout(timeoutId);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  };
-
   // ── Poll koneksi setiap 10 detik ─────────────────────────
   useEffect(() => {
+    const checkConnectivity = async () => {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+        // Coba hit endpoint health check yang ringan dan publik
+        const res = await fetch(`${apiBaseUrl}/health`, {
+          method: 'GET',
+          signal: controller.signal,
+          cache: 'no-cache',
+        });
+        clearTimeout(timeoutId);
+        return res.ok;
+      } catch (_) {
+        return false;
+      }
+    };
+
     const poll = async () => {
       const online = await checkConnectivity();
 

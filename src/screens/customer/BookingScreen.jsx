@@ -21,20 +21,42 @@ import { colors } from '../../theme/colors';
 import { MOTOR_PLACEHOLDER_IMAGES } from '../../data/dummyData';
 
 export default function BookingScreen({ navigation }) {
-  const { currentUser, addBooking } = useApp();
+  const { currentUser, addBooking, bookingDraft, updateBookingDraft, clearBookingDraft, preferences } = useApp();
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    nomorPolisi: '',
-    merek: '',
-    warna: '',
-    tanggalMasuk: new Date().toISOString().split('T')[0],
-    tanggalKeluar: '',
-    catatan: '',
-    fotoUri: null,
-  });
+  const initialDate = new Date().toISOString().split('T')[0];
+  const [form, setForm] = useState(() => ({
+    nomorPolisi: bookingDraft?.nomorPolisi || '',
+    merek: bookingDraft?.merek || '',
+    warna: bookingDraft?.warna || '',
+    tanggalMasuk: bookingDraft?.tanggalMasuk || initialDate,
+    tanggalKeluar: bookingDraft?.tanggalKeluar || '',
+    catatan: bookingDraft?.catatan || '',
+    fotoUri: bookingDraft?.fotoUri || null,
+  }));
   const [errors, setErrors] = useState({});
 
-  const set = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
+  const set = (key) => (val) => {
+    setForm((f) => {
+      const next = { ...f, [key]: val };
+      if (preferences?.autoSaveDraft) {
+        updateBookingDraft(next);
+      }
+      return next;
+    });
+  };
+
+  const handleResetDraft = () => {
+    clearBookingDraft();
+    setForm({
+      nomorPolisi: '',
+      merek: '',
+      warna: '',
+      tanggalMasuk: initialDate,
+      tanggalKeluar: '',
+      catatan: '',
+      fotoUri: null,
+    });
+  };
 
   const validate = () => {
     const e = {};
@@ -70,6 +92,7 @@ export default function BookingScreen({ navigation }) {
               });
               setLoading(false);
               if (newBooking && newBooking.id) {
+                await clearBookingDraft();
                 navigation.replace('BookingDetail', { bookingId: newBooking.id });
               }
             } catch (err) {
@@ -111,6 +134,17 @@ export default function BookingScreen({ navigation }) {
             <Ionicons name="person-circle-outline" size={16} color={colors.primary} />
             <Text style={styles.infoText}>Pemilik: <Text style={{ fontWeight: '700' }}>{currentUser.name}</Text></Text>
           </View>
+
+          {/* Draft Persistence Banner */}
+          {preferences?.autoSaveDraft && (bookingDraft?.nomorPolisi || bookingDraft?.merek || bookingDraft?.warna || bookingDraft?.catatan) && (
+            <View style={styles.draftBox}>
+              <Ionicons name="bookmark-outline" size={15} color={colors.secondary} />
+              <Text style={styles.draftText}>Draft tersimpan otomatis di perangkat</Text>
+              <TouchableOpacity onPress={handleResetDraft}>
+                <Text style={styles.draftClear}>Hapus</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* Form */}
           <Input
@@ -227,6 +261,18 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   infoText: { fontSize: 13, color: colors.primary },
+  draftBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.secondaryLight,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 16,
+  },
+  draftText: { flex: 1, fontSize: 12, color: colors.secondary, fontWeight: '600' },
+  draftClear: { fontSize: 12, color: colors.danger, fontWeight: '700' },
   infoBoxYellow: {
     flexDirection: 'row',
     gap: 8,

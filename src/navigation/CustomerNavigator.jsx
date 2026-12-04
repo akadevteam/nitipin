@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { View, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
+import { useApp } from '../context/AppContext';
 
 // Screens
 import HomeScreen from '../screens/customer/HomeScreen';
@@ -18,6 +19,7 @@ import ProfileScreen from '../screens/customer/ProfileScreen';
 import PermissionsScreen from '../screens/PermissionsScreen';
 import LocationScreen from '../screens/customer/LocationScreen';
 import NotificationScreen from '../screens/customer/NotificationScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -35,6 +37,7 @@ function HomeStack() {
       <Stack.Screen name="ConditionReport" component={ConditionReportScreen} />
       <Stack.Screen name="Location" component={LocationScreen} />
       <Stack.Screen name="Notification" component={NotificationScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
     </Stack.Navigator>
   );
 }
@@ -47,6 +50,7 @@ function ProfileStack() {
       <Stack.Screen name="Permissions" component={PermissionsScreen} />
       <Stack.Screen name="Location" component={LocationScreen} />
       <Stack.Screen name="Notification" component={NotificationScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
     </Stack.Navigator>
   );
 }
@@ -74,6 +78,8 @@ function HistoryStack() {
 
 // ── Bottom Tab Navigator ────────────────────────────────────────
 export default function CustomerNavigator() {
+  const { preferences } = useApp();
+  const isDark = preferences?.theme === 'dark';
   const insets = useSafeAreaInsets();
   const isIos = Platform.OS === 'ios';
   const bottomPadding = isIos ? (insets.bottom > 0 ? insets.bottom : 24) : 10;
@@ -86,15 +92,15 @@ export default function CustomerNavigator() {
         tabBarShowLabel: true,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
-          backgroundColor: colors.white,
-          borderTopColor: colors.neutral200,
+          backgroundColor: isDark ? '#1E293B' : colors.white,
+          borderTopColor: isDark ? '#334155' : colors.neutral200,
           borderTopWidth: 1,
           height: tabHeight,
           paddingBottom: bottomPadding,
           paddingTop: 8,
         },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.neutral500,
+        tabBarActiveTintColor: isDark ? '#60A5FA' : colors.primary,
+        tabBarInactiveTintColor: isDark ? '#94A3B8' : colors.neutral500,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
