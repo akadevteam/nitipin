@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   TextInput,
   Image,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,24 +23,112 @@ const FILTERS = [
   { key: 'selesai', label: 'Riwayat Selesai' },
 ];
 
+const PAGE_SIZE = 10;
+
+// Component separation + React.memo untuk mencegah re-render item yang tidak berubah (Week 13)
+const MotorCardItem = React.memo(function MotorCardItem({ booking, onOpenMonitoring }) {
+  const fotoUri = booking.fotoUri || MOTOR_PLACEHOLDER_IMAGES[booking.fotoIndex ?? 0];
+  const isDititipkan = booking.status === 'sedang_dititipkan';
+
+  return (
+    <View style={[styles.card, isDititipkan && styles.cardActive, shadows.sm]}>
+      <Image source={{ uri: fotoUri }} style={styles.foto} resizeMode="cover" />
+
+      <View style={styles.cardContent}>
+        <View style={styles.rowTop}>
+          <View style={styles.flex}>
+            <Text style={styles.nopol}>{booking.nomorPolisi}</Text>
+            <Text style={styles.merek}>{booking.merek} · {booking.warna}</Text>
+          </View>
+          <StatusBadge status={booking.status} />
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.metaRow}>
+          <View style={styles.metaItem}>
+            <Ionicons name="person-outline" size={13} color={colors.neutral500} />
+            <Text style={styles.metaText}>{booking.customerName}</Text>
+          </View>
+          {booking.lokasi ? (
+            <View style={styles.metaItem}>
+              <Ionicons name="location-outline" size={13} color={colors.primary} />
+              <Text style={[styles.metaText, { color: colors.primary, fontWeight: '600' }]}>
+                {booking.lokasi.replace('Area Penyimpanan ', '')}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.metaItem}>
+            <Ionicons name="calendar-outline" size={13} color={colors.neutral500} />
+            <Text style={styles.metaText}>
+              {formatDateShort(booking.tanggalMasuk)} - {formatDateShort(booking.tanggalKeluar)}
+            </Text>
+          </View>
+        </View>
+
+        {isDititipkan && (
+          <TouchableOpacity
+            style={styles.monitoringActionBtn}
+            onPress={() => onOpenMonitoring(booking.id)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="clipboard-outline" size={16} color={colors.white} />
+            <Text style={styles.monitoringActionBtnText}>
+              Buka / Perbarui Laporan Kondisi
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+});
+
 export default function MotorListScreen({ navigation }) {
   const { bookings } = useApp();
   const [filter, setFilter] = useState('semua');
   const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const filtered = bookings.filter((b) => {
-    if (filter === 'sedang_dititipkan' && b.status !== 'sedang_dititipkan') return false;
-    if (filter === 'selesai' && b.status !== 'selesai') return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        b.nomorPolisi?.toLowerCase().includes(q) ||
-        b.customerName?.toLowerCase().includes(q) ||
-        b.merek?.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filtered = useMemo(
+    () =>
+      bookings.filter((b) => {
+        if (filter === 'sedang_dititipkan' && b.status !== 'sedang_dititipkan') return false;
+        if (filter === 'selesai' && b.status !== 'selesai') return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          return (
+            b.nomorPolisi?.toLowerCase().includes(q) ||
+            b.customerName?.toLowerCase().includes(q) ||
+            b.merek?.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      }),
+    [bookings, filter, search]
+  );
+
+  const paginatedMotors = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+
+  const handleOpenMonitoring = useCallback(
+    (bookingId) => navigation.navigate('MonitoringForm', { bookingId }),
+    [navigation]
+  );
+
+  const handleLoadMore = useCallback(() => {
+    setVisibleCount((prev) => (prev < filtered.length ? prev + PAGE_SIZE : prev));
+  }, [filtered.length]);
+
+  const keyExtractor = useCallback((item) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }) => (
+      <MotorCardItem booking={item} onOpenMonitoring={handleOpenMonitoring} />
+    ),
+    [handleOpenMonitoring]
+  );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -60,7 +149,10 @@ export default function MotorListScreen({ navigation }) {
             placeholder="Cari nopol, merek, nama pemilik..."
             placeholderTextColor={colors.neutral300}
             value={search}
-            onChangeText={setSearch}
+            onChangeText={(text) => {
+              setSearch(text);
+              setVisibleCount(PAGE_SIZE);
+            }}
           />
           {search ? (
             <TouchableOpacity onPress={() => setSearch('')}>
@@ -76,7 +168,10 @@ export default function MotorListScreen({ navigation }) {
           <TouchableOpacity
             key={f.key}
             style={[styles.filterTab, filter === f.key && styles.filterTabActive]}
-            onPress={() => setFilter(f.key)}
+            onPress={() => {
+              setFilter(f.key);
+              setVisibleCount(PAGE_SIZE);
+            }}
           >
             <Text
               style={[
@@ -90,86 +185,36 @@ export default function MotorListScreen({ navigation }) {
         ))}
       </View>
 
-      {/* Motor Cards List */}
-      <ScrollView
+      {/* Motor Cards List (Virtualized FlatList + Pagination) */}
+      <FlatList
+        data={paginatedMotors}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-      >
-        {filtered.length === 0 ? (
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS !== 'web'}
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
+        ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="bicycle-outline" size={48} color={colors.neutral300} />
             <Text style={styles.emptyTitle}>Tidak ada data motor</Text>
             <Text style={styles.emptyDesc}>Silakan ubah filter atau kata kunci pencarian.</Text>
           </View>
-        ) : (
-          filtered.map((b) => {
-            const fotoUri = MOTOR_PLACEHOLDER_IMAGES[b.fotoIndex ?? 0];
-            const isDititipkan = b.status === 'sedang_dititipkan';
-
-            return (
-              <View
-                key={b.id}
-                style={[
-                  styles.card,
-                  isDititipkan && styles.cardActive,
-                  shadows.sm,
-                ]}
-              >
-                <Image source={{ uri: fotoUri }} style={styles.foto} resizeMode="cover" />
-
-                <View style={styles.cardContent}>
-                  <View style={styles.rowTop}>
-                    <View style={styles.flex}>
-                      <Text style={styles.nopol}>{b.nomorPolisi}</Text>
-                      <Text style={styles.merek}>{b.merek} · {b.warna}</Text>
-                    </View>
-                    <StatusBadge status={b.status} />
-                  </View>
-
-                  <View style={styles.divider} />
-
-                  <View style={styles.metaRow}>
-                    <View style={styles.metaItem}>
-                      <Ionicons name="person-outline" size={13} color={colors.neutral500} />
-                      <Text style={styles.metaText}>{b.customerName}</Text>
-                    </View>
-                    {b.lokasi ? (
-                      <View style={styles.metaItem}>
-                        <Ionicons name="location-outline" size={13} color={colors.primary} />
-                        <Text style={[styles.metaText, { color: colors.primary, fontWeight: '600' }]}>
-                          {b.lokasi.replace('Area Penyimpanan ', '')}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <View style={styles.metaItem}>
-                      <Ionicons name="calendar-outline" size={13} color={colors.neutral500} />
-                      <Text style={styles.metaText}>
-                        {formatDateShort(b.tanggalMasuk)} - {formatDateShort(b.tanggalKeluar)}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Tombol aksi cepat untuk motor sedang dititipkan */}
-                  {isDititipkan && (
-                    <TouchableOpacity
-                      style={styles.monitoringActionBtn}
-                      onPress={() =>
-                        navigation.navigate('MonitoringForm', { bookingId: b.id })
-                      }
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons name="clipboard-outline" size={16} color={colors.white} />
-                      <Text style={styles.monitoringActionBtnText}>
-                        Buka / Perbarui Laporan Kondisi
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            );
-          })
-        )}
-      </ScrollView>
+        }
+        ListFooterComponent={
+          paginatedMotors.length < filtered.length ? (
+            <TouchableOpacity style={styles.loadMoreBtn} onPress={handleLoadMore} activeOpacity={0.8}>
+              <Text style={styles.loadMoreText}>
+                Muat Lebih Banyak ({paginatedMotors.length}/{filtered.length})
+              </Text>
+            </TouchableOpacity>
+          ) : null
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -256,4 +301,12 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.neutral700, marginTop: 12 },
   emptyDesc: { fontSize: 12, color: colors.neutral500, marginTop: 4 },
+  loadMoreBtn: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginTop: 4,
+    borderRadius: 10,
+    backgroundColor: colors.primaryLight,
+  },
+  loadMoreText: { fontSize: 12, fontWeight: '700', color: colors.primary },
 });

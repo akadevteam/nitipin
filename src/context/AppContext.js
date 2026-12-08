@@ -2,7 +2,7 @@
 // APP CONTEXT — Global State, Persistence & App Lifecycle
 // Hybrid (Real API Backend + Local Fallback + AsyncStorage)
 // ============================================================
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { AppState, Platform } from 'react-native';
 import {
   dummyUsers,
@@ -51,6 +51,10 @@ export const AppProvider = ({ children }) => {
   const [isHydrated, setIsHydrated] = useState(false);
   const [lastHydratedAt, setLastHydratedAt] = useState(null);
   const [storageSummary, setStorageSummary] = useState({});
+  const [performanceMetrics, setPerformanceMetrics] = useState({
+    hydrationDurationMs: 0,
+    lastSyncDurationMs: 0,
+  });
 
   // ── App Lifecycle State (Task 03) ───────────────────────────
   const [appState, setAppState] = useState(AppState.currentState || 'active');
@@ -93,6 +97,7 @@ export const AppProvider = ({ children }) => {
 
   // Sync data dari backend saat user login / kembali ke foreground
   const refreshBackendData = useCallback(async () => {
+    const startMs = Date.now();
     try {
       const serverBookings = await api.getBookings();
       if (Array.isArray(serverBookings)) {
@@ -117,6 +122,7 @@ export const AppProvider = ({ children }) => {
           }
         }
       }
+      setPerformanceMetrics((prev) => ({ ...prev, lastSyncDurationMs: Date.now() - startMs }));
     } catch (_e) {
       // Backend mungkin belum running atau offline
       setIsBackendConnected(false);
@@ -125,6 +131,7 @@ export const AppProvider = ({ children }) => {
 
   // ── HYDRATION SAAT LAUNCH (Task 02) ─────────────────────────
   const rehydrateFromStorage = useCallback(async () => {
+    const startMs = Date.now();
     try {
       const [
         savedPrefs,
@@ -178,6 +185,7 @@ export const AppProvider = ({ children }) => {
       }
 
       setLastHydratedAt(formatTimeNow());
+      setPerformanceMetrics((prev) => ({ ...prev, hydrationDurationMs: Date.now() - startMs }));
       await refreshStorageSummary();
     } catch (err) {
       console.warn('[Hydration] Gagal memulihkan state dari AsyncStorage:', err.message);
@@ -516,34 +524,37 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const getBookingById = (bookingId) =>
-    bookings.find((b) => b.id === bookingId);
+  const getBookingById = useCallback(
+    (bookingId) => bookings.find((b) => b.id === bookingId),
+    [bookings]
+  );
 
-  const getBookingsByCustomer = (customerId) =>
-    bookings.filter((b) => b.customerId === customerId);
+  const getBookingsByCustomer = useCallback(
+    (customerId) => bookings.filter((b) => b.customerId === customerId),
+    [bookings]
+  );
 
-  const getActiveBookingByCustomer = (customerId) =>
-    bookings.find(
-      (b) =>
-        b.customerId === customerId &&
-        ['sedang_dititipkan', 'pembayaran_berhasil', 'dikonfirmasi', 'menunggu_konfirmasi', 'menunggu_pembayaran'].includes(b.status)
-    );
+  const getActiveBookingByCustomer = useCallback(
+    (customerId) =>
+      bookings.find(
+        (b) =>
+          b.customerId === customerId &&
+          ['sedang_dititipkan', 'pembayaran_berhasil', 'dikonfirmasi', 'menunggu_konfirmasi', 'menunggu_pembayaran'].includes(b.status)
+      ),
+    [bookings]
+  );
 
   // ── MONITORING ──────────────────────────────────────────────
-  const addOrUpdateMonitoring = async (entry) => {
-    const exists = monitoringData.find((m) => m.bookingId === entry.bookingId);
-    if (exists) {
-      setMonitoringData((prev) =>
-        prev.map((m) =>
+  const addOrUpdateMonitoring = useCallback(async (entry) => {
+    setMonitoringData((prev) => {
+      const exists = prev.find((m) => m.bookingId === entry.bookingId);
+      if (exists) {
+        return prev.map((m) =>
           m.bookingId === entry.bookingId ? { ...m, ...entry } : m
-        )
-      );
-    } else {
-      setMonitoringData((prev) => [
-        ...prev,
-        { id: `m${Date.now()}`, ...entry },
-      ]);
-    }
+        );
+      }
+      return [...prev, { id: createUniqueId('m'), ...entry }];
+    });
 
     // Coba simpan ke server backend
     try {
@@ -551,61 +562,94 @@ export const AppProvider = ({ children }) => {
     } catch (e) {
       console.log('Simpan monitoring ke backend gagal/offline:', e.message);
     }
-  };
+  }, []);
 
-  const getMonitoringByBookingId = (bookingId) =>
-    monitoringData.find((m) => m.bookingId === bookingId);
+  const getMonitoringByBookingId = useCallback(
+    (bookingId) => monitoringData.find((m) => m.bookingId === bookingId),
+    [monitoringData]
+  );
 
   // ── HELPERS ─────────────────────────────────────────────────
-  const calculateDuration = (start, end) => {
+  const calculateDuration = useCallback((start, end) => {
     const s = new Date(start);
     const e = new Date(end);
     const diff = Math.ceil((e - s) / (1000 * 60 * 60 * 24));
     return diff > 0 ? diff : 1;
-  };
+  }, []);
+
+  // Memoize value Context agar consumer tidak re-render saat tidak perlu (Week 13)
+  const contextValue = useMemo(
+    () => ({
+      currentUser,
+      bookings,
+      monitoringData,
+      isBackendConnected,
+      // Global State & Preferences
+      preferences,
+      updateUserProfile,
+      updatePreferences,
+      resetPreferences,
+      bookingDraft,
+      updateBookingDraft,
+      clearBookingDraft,
+      // Persistence / Hydration
+      isHydrated,
+      lastHydratedAt,
+      storageSummary,
+      rehydrateFromStorage,
+      refreshStorageSummary,
+      // App Lifecycle & Performance
+      appState,
+      lifecycleLogs,
+      lastBackgroundAt,
+      lastForegroundSyncAt,
+      isAppStateListenerActive,
+      performanceMetrics,
+      // Auth & Data Methods
+      login,
+      logout,
+      register,
+      addBooking,
+      updateBooking,
+      getBookingById,
+      getBookingsByCustomer,
+      getActiveBookingByCustomer,
+      addOrUpdateMonitoring,
+      getMonitoringByBookingId,
+      calculateDuration,
+      refreshBackendData,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      currentUser,
+      bookings,
+      monitoringData,
+      isBackendConnected,
+      preferences,
+      bookingDraft,
+      isHydrated,
+      lastHydratedAt,
+      storageSummary,
+      appState,
+      lifecycleLogs,
+      lastBackgroundAt,
+      lastForegroundSyncAt,
+      isAppStateListenerActive,
+      performanceMetrics,
+      getBookingById,
+      getBookingsByCustomer,
+      getActiveBookingByCustomer,
+      addOrUpdateMonitoring,
+      getMonitoringByBookingId,
+      calculateDuration,
+      rehydrateFromStorage,
+      refreshStorageSummary,
+      refreshBackendData,
+    ]
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        currentUser,
-        bookings,
-        monitoringData,
-        isBackendConnected,
-        // Global State & Preferences
-        preferences,
-        updateUserProfile,
-        updatePreferences,
-        resetPreferences,
-        bookingDraft,
-        updateBookingDraft,
-        clearBookingDraft,
-        // Persistence / Hydration
-        isHydrated,
-        lastHydratedAt,
-        storageSummary,
-        rehydrateFromStorage,
-        refreshStorageSummary,
-        // App Lifecycle
-        appState,
-        lifecycleLogs,
-        lastBackgroundAt,
-        lastForegroundSyncAt,
-        isAppStateListenerActive,
-        // Auth & Data Methods
-        login,
-        logout,
-        register,
-        addBooking,
-        updateBooking,
-        getBookingById,
-        getBookingsByCustomer,
-        getActiveBookingByCustomer,
-        addOrUpdateMonitoring,
-        getMonitoringByBookingId,
-        calculateDuration,
-        refreshBackendData,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

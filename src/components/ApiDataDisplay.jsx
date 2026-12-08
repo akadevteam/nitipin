@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,12 +17,19 @@ export default function ApiDataDisplay() {
   const [apiData, setApiData] = useState({ layanan: [], slots: [] });
   const [dataSource, setDataSource] = useState(null); // 'server' | 'local' | 'none'
   const [retryCount, setRetryCount] = useState(0);
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
+    if (isMountedRef.current) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const response = await fetchPenitipanData();
+      // Abaikan hasil jika komponen sudah unmount atau ada request baru (Week 13)
+      if (!isMountedRef.current || reqId !== requestIdRef.current) return;
       setDataSource(response.source || null);
       if (response.success) {
         setApiData(response.data);
@@ -30,21 +37,30 @@ export default function ApiDataDisplay() {
         setError(response.message);
       }
     } catch (err) {
+      if (!isMountedRef.current || reqId !== requestIdRef.current) return;
       setError(err.message || 'Terjadi kesalahan sistem');
       setDataSource('none');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
-  const handleRetry = () => {
+  const handleRetry = useCallback(() => {
     setRetryCount((c) => c + 1);
     loadData();
-  };
+  }, [loadData]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    isMountedRef.current = true;
+    Promise.resolve().then(() => {
+      if (isMountedRef.current) loadData();
+    });
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [loadData]);
 
   return (
     <View style={styles.container}>

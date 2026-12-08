@@ -5,7 +5,7 @@ import { colors, shadows } from '../theme/colors';
 import StatusBadge from './StatusBadge';
 import { formatDateShort } from '../utils/helpers';
 
-export default function BookingCard({ booking, onPress, showCustomer = false, style }) {
+function BookingCard({ booking, onPress, showCustomer = false, style }) {
   return (
     <TouchableOpacity
       style={[styles.card, shadows.sm, style]}
@@ -109,3 +109,5 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
 });
+
+export default React.memo(BookingCard);

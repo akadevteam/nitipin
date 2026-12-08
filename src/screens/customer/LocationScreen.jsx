@@ -49,8 +49,10 @@ export default function LocationScreen({ navigation }) {
   });
   const prevInsideRef = useRef(null);
 
-  // ── Ref Peta (Task 02) ────────────────────────────────────────
+  // ── Ref Peta & Cleanup (Task 02 & Week 13) ────────────────────
   const mapRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const geocodeAbortRef = useRef(null);
 
   // ── 1. Cek & Minta Izin Lokasi ────────────────────────────────
   const requestLocationPermission = async () => {
@@ -77,14 +79,22 @@ export default function LocationScreen({ navigation }) {
   // menggunakan Google Geocoding API yang sudah dihapus sejak SDK 49 di web.
   // Platform native (Android/iOS): gunakan Location.reverseGeocodeAsync() seperti biasa.
   const fetchAddress = async (latitude, longitude) => {
+    // Batalkan request geocode sebelumnya jika masih berjalan (Week 13)
+    if (geocodeAbortRef.current) {
+      geocodeAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    geocodeAbortRef.current = controller;
+
     try {
-      setGeocodingLoading(true);
+      if (isMountedRef.current) setGeocodingLoading(true);
 
       if (Platform.OS === 'web') {
         // ── Nominatim (OSM) untuk Web — tanpa API key, gratis ──
         const response = await fetch(
           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
           {
+            signal: controller.signal,
             headers: {
               'User-Agent': 'NitipinApp/1.0 (expo-web)',
               'Accept-Language': 'id,en',
@@ -93,6 +103,7 @@ export default function LocationScreen({ navigation }) {
         );
         if (!response.ok) throw new Error('Nominatim gagal merespons');
         const data = await response.json();
+        if (!isMountedRef.current) return;
         const addr = data.address || {};
         // Normalisasikan ke format yang sama dengan expo-location untuk kompatibilitas tampilan
         setAddressData({
@@ -108,15 +119,17 @@ export default function LocationScreen({ navigation }) {
       } else {
         // ── expo-location untuk Android / iOS (native) ──
         const results = await Location.reverseGeocodeAsync({ latitude, longitude });
+        if (!isMountedRef.current) return;
         if (results && results.length > 0) {
           setAddressData(results[0]);
         }
       }
     } catch (err) {
+      if (err?.name === 'AbortError') return;
       console.log('Reverse geocode error:', err);
-      setAddressData(null);
+      if (isMountedRef.current) setAddressData(null);
     } finally {
-      setGeocodingLoading(false);
+      if (isMountedRef.current) setGeocodingLoading(false);
     }
   };
 
@@ -233,11 +246,19 @@ export default function LocationScreen({ navigation }) {
     }
   };
 
-  // Clean-up saat screen unmount
+  // Clean-up seluruh resource (GPS subscription & in-flight geocode request) saat unmount
   useEffect(() => {
-    fetchCurrentLocation();
+    isMountedRef.current = true;
+    Promise.resolve().then(() => {
+      if (isMountedRef.current) fetchCurrentLocation();
+    });
 
     return () => {
+      isMountedRef.current = false;
+      if (geocodeAbortRef.current) {
+        geocodeAbortRef.current.abort();
+        geocodeAbortRef.current = null;
+      }
       if (subscriptionRef.current) {
         subscriptionRef.current.remove();
         subscriptionRef.current = null;

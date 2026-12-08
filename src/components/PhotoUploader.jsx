@@ -11,8 +11,38 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { colors, shadows } from '../theme/colors';
 import { MOTOR_PLACEHOLDER_IMAGES } from '../data/dummyData';
+
+const MAX_IMAGE_WIDTH = 720;
+
+// Resize & kompresi gambar agar hemat memori & RAM saat render (Week 13)
+async function optimizeImageAsset(asset) {
+  let context = null;
+  let rendered = null;
+  try {
+    context = ImageManipulator.manipulate(asset.uri);
+    if (asset.width && asset.width > MAX_IMAGE_WIDTH) {
+      context.resize({ width: MAX_IMAGE_WIDTH });
+    }
+    rendered = await context.renderAsync();
+    const saved = await rendered.saveAsync({
+      compress: 0.7,
+      format: SaveFormat.JPEG,
+    });
+    return {
+      uri: saved.uri,
+      info: `${asset.width || '?'}×${asset.height || '?'} → ${saved.width}×${saved.height} (JPEG 70%)`,
+    };
+  } catch (err) {
+    console.warn('[PhotoUploader] Optimasi gambar fallback ke asli:', err.message);
+    return { uri: asset.uri, info: null };
+  } finally {
+    rendered?.release?.();
+    context?.release?.();
+  }
+}
 
 export default function PhotoUploader({
   photoUri,
@@ -24,6 +54,7 @@ export default function PhotoUploader({
   const [modalVisible, setModalVisible] = useState(false);
   const [permissionDialogVisible, setPermissionDialogVisible] = useState(false);
   const [pendingAction, setPendingAction] = useState(null); // 'camera' | 'gallery'
+  const [optimizationNote, setOptimizationNote] = useState(null);
 
   // Fungsi internal mengecek izin Kamera dengan dialog persetujuan (Runtime Permission Week 7)
   const handleRequestCamera = async () => {
@@ -74,7 +105,9 @@ export default function PhotoUploader({
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        onPhotoSelected(result.assets[0].uri);
+        const optimized = await optimizeImageAsset(result.assets[0]);
+        setOptimizationNote(optimized.info);
+        onPhotoSelected(optimized.uri);
       }
     } catch (err) {
       console.error('Error opening camera:', err);
@@ -102,7 +135,9 @@ export default function PhotoUploader({
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        onPhotoSelected(result.assets[0].uri);
+        const optimized = await optimizeImageAsset(result.assets[0]);
+        setOptimizationNote(optimized.info);
+        onPhotoSelected(optimized.uri);
       }
     } catch (err) {
       console.error('Error opening gallery:', err);
@@ -131,11 +166,13 @@ export default function PhotoUploader({
 
   // Preset foto motor
   const pickPreset = (uri) => {
+    setOptimizationNote(null);
     onPhotoSelected(uri);
     setModalVisible(false);
   };
 
   const removePhoto = () => {
+    setOptimizationNote(null);
     onPhotoSelected(null);
   };
 
@@ -150,7 +187,9 @@ export default function PhotoUploader({
           <View style={styles.previewOverlay}>
             <View style={styles.badgeSuccess}>
               <Ionicons name="checkmark-circle" size={14} color={colors.white} />
-              <Text style={styles.badgeText}>Foto Terpilih</Text>
+              <Text style={styles.badgeText}>
+                {optimizationNote ? `Dioptimasi · ${optimizationNote}` : 'Foto Terpilih'}
+              </Text>
             </View>
             <View style={styles.actionButtons}>
               <TouchableOpacity

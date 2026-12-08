@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -52,6 +52,15 @@ const QUICK_MENUS = [
 export default function HomeScreen({ navigation }) {
   const { currentUser, preferences, getActiveBookingByCustomer, getBookingsByCustomer } = useApp();
   const [refreshing, setRefreshing] = React.useState(false);
+  const refreshTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
 
   const isDark = preferences?.theme === 'dark';
   const surfaceBg = isDark ? '#0F172A' : colors.background;
@@ -59,33 +68,49 @@ export default function HomeScreen({ navigation }) {
   const titleColor = isDark ? '#F8FAFC' : colors.neutral900;
   const subColor = isDark ? '#94A3B8' : colors.neutral500;
 
-  const activeBooking = getActiveBookingByCustomer(currentUser.id);
-  const allBookings = getBookingsByCustomer(currentUser.id);
-  const recentBookings = allBookings
-    .filter((b) => b.status === 'selesai' || b.status === 'dibatalkan')
-    .slice(0, 3);
+  const activeBooking = useMemo(
+    () => getActiveBookingByCustomer(currentUser.id),
+    [getActiveBookingByCustomer, currentUser.id]
+  );
 
-  const onRefresh = () => {
+  const allBookings = useMemo(
+    () => getBookingsByCustomer(currentUser.id),
+    [getBookingsByCustomer, currentUser.id]
+  );
+
+  const recentBookings = useMemo(
+    () =>
+      allBookings
+        .filter((b) => b.status === 'selesai' || b.status === 'dibatalkan')
+        .slice(0, 3),
+    [allBookings]
+  );
+
+  const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  };
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => setRefreshing(false), 800);
+  }, []);
 
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Selamat Pagi' : hour < 15 ? 'Selamat Siang' : hour < 18 ? 'Selamat Sore' : 'Selamat Malam';
 
-  const handleQuickMenu = (menu) => {
-    if (menu.isTab) {
-      const parent = navigation.getParent();
-      if (parent) {
-        parent.navigate(menu.route);
+  const handleQuickMenu = useCallback(
+    (menu) => {
+      if (menu.isTab) {
+        const parent = navigation.getParent();
+        if (parent) {
+          parent.navigate(menu.route);
+        } else {
+          navigation.navigate(menu.route);
+        }
       } else {
         navigation.navigate(menu.route);
       }
-    } else {
-      navigation.navigate(menu.route);
-    }
-  };
+    },
+    [navigation]
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -285,7 +310,7 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-function QuickAction({ icon, label, color, onPress }) {
+const QuickAction = React.memo(function QuickAction({ icon, label, color, onPress }) {
   return (
     <TouchableOpacity style={styles.qaBtn} onPress={onPress} activeOpacity={0.8}>
       <View style={[styles.qaIcon, { backgroundColor: color + '18' }]}>
@@ -294,7 +319,7 @@ function QuickAction({ icon, label, color, onPress }) {
       <Text style={[styles.qaLabel, { color }]}>{label}</Text>
     </TouchableOpacity>
   );
-}
+});
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.primary },

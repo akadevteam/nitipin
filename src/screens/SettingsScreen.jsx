@@ -33,6 +33,9 @@ export default function SettingsScreen({ navigation }) {
     lastForegroundSyncAt,
     isAppStateListenerActive,
     bookingDraft,
+    performanceMetrics,
+    bookings,
+    refreshBackendData,
   } = useApp();
 
   const [nameDraft, setNameDraft] = useState(null);
@@ -344,6 +347,68 @@ export default function SettingsScreen({ navigation }) {
               <Text style={[styles.logAction, { color: palette.sub }]}>{log.action}</Text>
             </View>
           ))}
+        </View>
+
+        {/* ── SECTION 4: PERFORMANCE & MEMORY OPTIMIZATION (WEEK 13) ── */}
+        <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+          <View style={styles.cardHeader}>
+            <View style={[styles.badge, { backgroundColor: colors.secondaryLight }]}>
+              <Text style={[styles.badgeText, { color: colors.secondary }]}>WEEK 13 · PERFORMANCE</Text>
+            </View>
+            <Text style={[styles.syncHint, { color: colors.secondary }]}>● Teroptimasi</Text>
+          </View>
+
+          <Text style={[styles.cardTitle, { color: palette.text }]}>Monitoring Performa & Memori</Text>
+          <Text style={[styles.cardDesc, { color: palette.sub }]}>
+            Metrik runtime aplikasi, memoization rendering, virtualisasi FlatList, kompresi gambar, dan resource cleanup.
+          </Text>
+
+          <View style={[styles.metaGrid, { backgroundColor: palette.inputBg, borderColor: palette.border }]}>
+            <View style={styles.metaCell}>
+              <Text style={[styles.metaLabel, { color: palette.sub }]}>Hydration</Text>
+              <Text style={[styles.metaValue, { color: colors.primary }]}>
+                {performanceMetrics?.hydrationDurationMs || 0} ms
+              </Text>
+            </View>
+            <View style={styles.metaCell}>
+              <Text style={[styles.metaLabel, { color: palette.sub }]}>Sync API</Text>
+              <Text style={[styles.metaValue, { color: colors.secondary }]}>
+                {performanceMetrics?.lastSyncDurationMs || 0} ms
+              </Text>
+            </View>
+            <View style={styles.metaCell}>
+              <Text style={[styles.metaLabel, { color: palette.sub }]}>Item Cache</Text>
+              <Text style={[styles.metaValue, { color: palette.text }]}>{bookings?.length || 0} booking</Text>
+            </View>
+          </View>
+
+          <View style={[styles.storageBox, { backgroundColor: palette.inputBg, borderColor: palette.border }]}>
+            <Text style={[styles.storageBoxTitle, { color: palette.text }]}>Optimasi Aktif (Sprint 11)</Text>
+            {[
+              'Context Value & Callback (useMemo + useCallback)',
+              'Card List Memoized (React.memo BookingCard & VehicleCard)',
+              'FlatList Virtualization + Pagination (10 item/halaman)',
+              'Resize & Kompresi Foto (maks 720px · JPEG 70%)',
+              'Cleanup Listener, Timer & AbortController saat Unmount',
+            ].map((item) => (
+              <View key={item} style={styles.storageRow}>
+                <Ionicons name="checkmark-circle" size={14} color={colors.secondary} />
+                <Text style={[styles.storageLabel, { color: palette.sub }]}>{item}</Text>
+              </View>
+            ))}
+          </View>
+
+          <TouchableOpacity
+            style={[styles.secondaryBtn, { borderColor: colors.primary, marginTop: 12 }]}
+            onPress={async () => {
+              await Promise.all([rehydrateFromStorage(), refreshBackendData()]);
+              Alert.alert('Pengukuran Selesai', 'Hydration storage dan sinkronisasi API telah diukur ulang.');
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="speedometer-outline" size={16} color={colors.primary} />
+            <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>Ukur Ulang Hydration & Sync API</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
